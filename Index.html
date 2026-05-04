@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ממיר תפריט שבועי לסטוריז</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Heebo", Arial, sans-serif;
+    background: #f4f6f9;
+    color: #222;
+    margin: 0;
+    padding: 16px;
+    direction: rtl;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 8px;
+    color: #1f3a5f;
+  }
+  .subtitle { color: #666; font-size: 14px; margin-bottom: 20px; }
+  .upload-card {
+    background: #fff;
+    border: 2px dashed #b8c5d6;
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 16px;
+    transition: all 0.2s;
+  }
+  .upload-card.dragover {
+    border-color: #1f3a5f;
+    background: #eef2f9;
+  }
+  .upload-btn {
+    display: inline-block;
+    background: #1f3a5f;
+    color: #fff;
+    padding: 12px 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+    border: none;
+    font-family: inherit;
+  }
+  .upload-btn:hover { background: #2c4d7a; }
+  input[type=file] { display: none; }
+  .file-name { margin-top: 8px; font-size: 13px; color: #555; }
+  .status { margin-top: 12px; font-size: 14px; }
+  .status.error { color: #c0392b; }
+  .status.success { color: #1e7e34; }
+  .day-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .day-header {
+    background: #1f3a5f;
+    color: #fff;
+    padding: 12px 16px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .text-blocks {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 700px) {
+    .text-blocks { grid-template-columns: 1fr; }
+  }
+  .text-block {
+    background: #f8fafc;
+    border: 1px solid #e1e7f0;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .block-title {
+    font-weight: 700;
+    color: #1f3a5f;
+    margin-bottom: 8px;
+    font-size: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .copy-btn {
+    background: #1f3a5f;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+  }
+  .copy-btn:hover { background: #2c4d7a; }
+  .copy-btn.copied { background: #1e7e34; }
+  .text-block textarea {
+    width: 100%;
+    min-height: 220px;
+    border: 1px solid #d6dde8;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: vertical;
+    direction: rtl;
+    background: #fff;
+    line-height: 1.5;
+  }
+  .global-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .reset-btn {
+    background: #fff;
+    color: #1f3a5f;
+    border: 1px solid #1f3a5f;
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .reset-btn:hover { background: #f0f4f9; }
+  details { background: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+  details summary { cursor: pointer; font-weight: 600; color: #1f3a5f; }
+  details ul { padding-right: 20px; margin: 8px 0; line-height: 1.6; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="container">
+  <h1>ממיר תפריט שבועי לסטוריז</h1>
+  <div class="subtitle">העלאת קובץ אקסל — קבלת טקסטים מוכנים להעתקה לסטוריז של חדר אוכל ופיתייה.</div>
+
+  <div class="upload-card" id="dropZone">
+    <label for="fileInput" class="upload-btn">בחר קובץ אקסל</label>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.xlsm">
+    <div class="file-name" id="fileName">או גרור לכאן קובץ</div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <details>
+    <summary>איך זה עובד / הערות</summary>
+    <ul>
+      <li>הכלי קורא אוטומטית את שלושת המקטעים: "צהריים חדר אוכל מהיר" (פיתייה), "ארוחת צהריים חדרי אוכל ישיבה", ו"ארוחת ערב חדרי אוכל".</li>
+      <li>כל קטגוריה אחרת — סלטים, רטבים, חמוצים, לחם, שתיה — מסוננת אוטומטית.</li>
+      <li>זיהוי הקטגוריות מבוסס על מילות מפתח גמישות, ולכן עובד גם עם וריאציות כתיב (צמחוני/צימחוני, קופסה/קופסא, פחמימת אטרטיבית/מנה אטרקטיבית וכו').</li>
+      <li>הכלי מזהה אוטומטית אם יום בערב הוא בשרי לפי כותרות תת-תפריט בקובץ. אם לא נמצא סימון, יום שני הוא ברירת מחדל לערב בשרי. בימים בשריים — לא מתווסף הקבוע "דגני בוקר…".</li>
+      <li>ניתן לערוך את הטקסטים בכל תיבה לפני העתקה לסטוריז.</li>
+      <li>הקובץ פועל לחלוטין בדפדפן — שום מידע לא נשלח לשרת.</li>
+    </ul>
+  </details>
+
+  <div class="global-actions" id="globalActions" style="display:none;">
+    <button class="reset-btn" id="resetBtn">העלה קובץ חדש</button>
+  </div>
+
+  <div id="output"></div>
+</div>
+
+<script>
+const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי"];
+const DAY_LETTERS = ["א", "ב", "ג", "ד", "ה"];
+
+const PITIYA_FOOTER = "בר בריאות סלט בהרכבה: מגוון ירקות טריים, פחמימה, קטניה, ביצה/טונה/חזה עוף/טופו. תוספות: צ׳יפס, רטבים ומגוון סלטים";
+const DINNER_DAIRY_FOOTER = "דגני בוקר: גרנולה / קורנפלקס בטעמים, מעדני סויה ותחליפי גבינות, 3 סוגי גבינות, בר ירקות, מגוון סלטים, שוקו, מעדנים";
+
+function normalize(text) {
+  if (text === null || text === undefined) return "";
+  let s = String(text).trim();
+  s = s.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
+  s = s.replace(/\s+/g, " ");
+  return s;
+}
+
+function normalizeLoose(text) {
+  let s = normalize(text).toLowerCase();
+  s = s.replace(/[\-\(\)\.\,\/]/g, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  return s;
+}
+
+function matchesKeywords(text, variants) {
+  const norm = normalizeLoose(text);
+  for (const variant of variants) {
+    if (variant.every(kw => norm.includes(kw.toLowerCase()))) return true;
+  }
+  return false;
+}
+
+function sheetToMatrix(ws) {
+  if (!ws['!ref']) return [];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  const matrix = [];
+  for (let r = 0; r <= range.e.r; r++) {
+    const row = [];
+    for (let c = 0; c <= range.e.c; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+      row.push(cell && cell.v !== undefined && cell.v !== null ? cell.v : null);
+    }
+    matrix.push(row);
+  }
+  return matrix;
+}
+
+function findSectionRows(matrix) {
+  const sections = {};
+  const sectionKeywords = {
+    pitiya: ['חדר', 'אוכל', 'מהיר'],
+    lunch:  ['ארוחת', 'צהריים', 'ישיבה'],
+    dinner: ['ארוחת', 'ערב']
+  };
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix[r].length; c++) {
+      const v = matrix[r][c];
+      if (v === null) continue;
+      const vStr = String(v).trim();
+      if (vStr.length > 50) continue;
+      const norm = normalizeLoose(v);
+      for (const sec of Object.keys(sectionKeywords)) {
+        if (sec in sections) continue;
+        if (sectionKeywords[sec].every(kw => norm.includes(kw.toLowerCase()))) {
+          sections[sec] = r;
+          break;
+        }
+      }
+    }
+  }
+  return sections;
+}
+
+function findDayColumns(matrix, candidateRows) {
+  for (const r of candidateRows) {
+    if (r < 0 || r >= matrix.length) continue;
+    const dayCols = {};
+    for (let c = 0; c < matrix[r].length; c++) {
+      const v = matrix[r][c];
+      if (v === null) continue;
+      const vStr = normalize(v);
+      for (let i = 0; i < 5; i++) {
+        const dl = DAY_LETTERS[i];
+        const dn = DAY_NAMES[i];
+        if (vStr === dl + "'" || vStr === dl + "׳" || vStr === dl) {
+          if (!(i in dayCols)) dayCols[i] = c;
+        } else if (vStr === dn || vStr.startsWith(dn + ' ')) {
+          if (!(i in dayCols)) dayCols[i] = c;
+        }
+      }
+    }
+    if (Object.keys(dayCols).length >= 5) return dayCols;
+  }
+  return null;
+}
+
+function findValue(matrix, startRow, endRow, dayCol, variants, excludeVariants) {
+  for (let r = startRow; r < endRow && r < matrix.length; r++) {
+    const catCell = matrix[r][1];
+    if (catCell === null || catCell === undefined) continue;
+    const catText = normalize(catCell);
+    if (!catText) continue;
+    if (excludeVariants) {
+      let excluded = false;
+      for (const exc of excludeVariants) {
+        if (matchesKeywords(catText, [exc])) { excluded = true; break; }
+      }
+      if (excluded) continue;
+    }
+    if (matchesKeywords(catText, variants)) {
+      const val = matrix[r][dayCol];
+      if (val === null || val === undefined) return null;
+      const v = normalize(val);
+      return v || null;
+    }
+  }
+  return null;
+}
+
+function parseWorkbook(workbook) {
+  const wsName = workbook.SheetNames[0];
+  const ws = workbook.Sheets[wsName];
+  const matrix = sheetToMatrix(ws);
+
+  const sections = findSectionRows(matrix);
+  if (!('pitiya' in sections) || !('lunch' in sections) || !('dinner' in sections)) {
+    throw new Error('לא הצלחתי לזהות את כל שלושת המקטעים בקובץ. ודא שהקובץ מכיל את הכותרות "צהריים חדר אוכל מהיר", "ארוחת צהריים חדרי אוכל ישיבה" ו"ארוחת ערב חדרי אוכל".');
+  }
+
+  const order = ['pitiya','lunch','dinner']
+    .map(s => ({ id: s, start: sections[s] }))
+    .sort((a, b) => a.start - b.start);
+  const ranges = {};
+  for (let i = 0; i < order.length; i++) {
+    const start = order[i].start;
+    const end = (i + 1 < order.length) ? order[i + 1].start : matrix.length;
+    ranges[order[i].id] = { start, end };
+  }
+
+  const dayCols = {};
+  for (const sec of ['pitiya','lunch','dinner']) {
+    const { start } = ranges[sec];
+    dayCols[sec] = findDayColumns(matrix, [start+1, start+2, start+3]);
+    if (!dayCols[sec]) {
+      throw new Error(`לא הצלחתי לזהות את עמודות הימים במקטע "${sec}". ודא שהשורה אחרי כותרת המקטע מכילה "א'", "ב'" וכו'.`);
+    }
+  }
+
+  const dinnerMeatDays = new Set();
+  const { start: dStart, end: dEnd } = ranges.dinner;
+  for (let r = dStart + 1; r < Math.min(dStart + 4, dEnd); r++) {
+    for (const dayIdx of Object.keys(dayCols.dinner)) {
+      const c = dayCols.dinner[dayIdx];
+      const v = matrix[r][c];
+      if (v && String(v).includes('בשר')) {
+        dinnerMeatDays.add(parseInt(dayIdx));
+      }
+    }
+  }
+  if (dinnerMeatDays.size === 0) {
+    dinnerMeatDays.add(1);
+  }
+
+  const result = { days: [] };
+  for (let dayIdx = 0; dayIdx < 5; dayIdx++) {
+    const day = {
+      dayIdx,
+      dayName: DAY_NAMES[dayIdx],
+      pitiya: {},
+      lunch: {},
+      dinner: {},
+      dinnerIsMeat: dinnerMeatDays.has(dayIdx)
+    };
+
+    if (dayIdx in dayCols.pitiya) {
+      const col = dayCols.pitiya[dayIdx];
+      const { start: s, end: e } = ranges.pitiya;
+      day.pitiya = {
+        meat1: findValue(matrix, s, e, col, [['עיקרית', 'בשרית', 'מאפה', '1']]),
+        meat2: findValue(matrix, s, e, col, [['עיקרית', 'בשרית', 'מאפה', '2']]),
+        meat3: findValue(matrix, s, e, col, [['עיקרית', 'בשרית', 'מאפה', '3']]),
+        meatBox: findValue(matrix, s, e, col, [['עיקרית', 'בשרית', 'קופס']]),
+        vegPastry: findValue(matrix, s, e, col,
+            [['עיק','צמ','מאפ'],['עיק','צימ','מאפ'],['עיק','טבעוני','מאפ']]),
+        vegBox: findValue(matrix, s, e, col,
+            [['עיק','צמ','קופס'],['עיק','צימ','קופס'],['עיק','טבעוני','קופס']]),
+      };
+    }
+
+    if (dayIdx in dayCols.lunch) {
+      const col = dayCols.lunch[dayIdx];
+      const { start: s, end: e } = ranges.lunch;
+      day.lunch = {
+        soup:           findValue(matrix, s, e, col, [['מרק']], [['שקד'],['קרוטון']]),
+        intermediate:   findValue(matrix, s, e, col, [['מנת', 'ביניים']]),
+        mainLowFat:     findValue(matrix, s, e, col, [['עיקרית', 'דלת', 'שומן']]),
+        mainSec1:       findValue(matrix, s, e, col, [['עיקרית', 'משנית', '1']]),
+        mainSec2:       findValue(matrix, s, e, col, [['עיקרית', 'משנית', '2']]),
+        mainSec3:       findValue(matrix, s, e, col, [['עיקרית', 'משנית', '3']]),
+        vegan:          findValue(matrix, s, e, col, [['צמ','טבעוני'],['צימ','טבעוני']]),
+        carbHighFiber:  findValue(matrix, s, e, col, [['פחמימה', 'עתיר']]),
+        carbSimple:     findValue(matrix, s, e, col, [['פחמימה']], [['עתיר'],['בר','בריאות']]),
+        vegetable:      findValue(matrix, s, e, col, [['ירקנית']]),
+        dessert:        findValue(matrix, s, e, col, [['קינוח']]),
+        fruit:          findValue(matrix, s, e, col, [['פרי', 'העונה']]),
+      };
+    }
+
+    if (dayIdx in dayCols.dinner) {
+      const col = dayCols.dinner[dayIdx];
+      const { start: s, end: e } = ranges.dinner;
+      day.dinner = {
+        egg:             findValue(matrix, s, e, col, [['ביצה'],['ביצ']], [['רכיב'],['תחליף']]),
+        eggComponent:    findValue(matrix, s, e, col, [['רכיב', 'ביצה'],['רכיב','ביצ']]),
+        eggSubstitute:   findValue(matrix, s, e, col, [['תחליף', 'ביצה'],['תחליף','ביצ']]),
+        attractive:      findValue(matrix, s, e, col, [['אטרק'],['אטרט']], [['טבעוני']]),
+        attractiveVegan: findValue(matrix, s, e, col, [['אטרק','טבעוני'],['אטרט','טבעוני']]),
+      };
+    }
+
+    result.days.push(day);
+  }
+
+  return result;
+}
+
+function cleanItem(text) {
+  if (!text) return null;
+  let s = normalize(text);
+  s = s.replace(/\s*\+?\s*עוגה אישית ללא גלוטן\s*/g, ' ');
+  s = s.replace(/\s*\+\s*/g, ', ');
+  s = s.replace(/\s*,\s*,\s*/g, ', ');
+  s = s.replace(/\s+/g, ' ').trim();
+  s = s.replace(/^,\s*/, '').replace(/\s*,$/, '');
+  return s || null;
+}
+
+function buildPitiyaText(day) {
+  const p = day.pitiya;
+  if (!p || Object.keys(p).length === 0) return null;
+  const meat = [p.meat1, p.meat2, p.meat3, p.meatBox].map(cleanItem).filter(Boolean);
+  if (meat.length === 0) return null;
+  const lines = [];
+  lines.push('תפריט פיתייה');
+  lines.push('יום ' + day.dayName);
+  lines.push('');
+  lines.push('מנה בשרית');
+  meat.forEach(x => lines.push(x));
+  lines.push('');
+  lines.push('מנה טבעונית צמחונית:');
+  const veg = [p.vegPastry, p.vegBox].map(cleanItem).filter(Boolean);
+  veg.forEach(x => lines.push(x));
+  lines.push('');
+  lines.push(PITIYA_FOOTER);
+  return lines.join('\n');
+}
+
+function buildHadaText(day) {
+  const lu = day.lunch;
+  const di = day.dinner;
+  const hasLunch = lu && Object.values(lu).some(v => v);
+  const hasDinner = di && Object.values(di).some(v => v);
+  if (!hasLunch && !hasDinner) return null;
+
+  const lines = [];
+  lines.push('תפריט חד"א');
+  lines.push('יום ' + day.dayName);
+
+  if (hasLunch) {
+    lines.push('');
+    lines.push('ארוחת צהריים');
+    if (lu.soup) lines.push(cleanItem(lu.soup));
+    if (lu.intermediate) lines.push(cleanItem(lu.intermediate));
+    if (lu.mainLowFat) lines.push(cleanItem(lu.mainLowFat));
+    if (lu.mainSec1) lines.push(cleanItem(lu.mainSec1));
+    if (lu.mainSec2) lines.push(cleanItem(lu.mainSec2));
+    if (lu.mainSec3) lines.push(cleanItem(lu.mainSec3));
+    if (lu.vegan) lines.push(cleanItem(lu.vegan));
+    if (lu.carbHighFiber) lines.push(cleanItem(lu.carbHighFiber));
+    if (lu.carbSimple) lines.push(cleanItem(lu.carbSimple));
+    if (lu.vegetable) lines.push(cleanItem(lu.vegetable));
+    const dessertItems = [];
+    if (lu.dessert) dessertItems.push(cleanItem(lu.dessert));
+    if (lu.fruit) dessertItems.push(cleanItem(lu.fruit));
+    const dessertLine = dessertItems.filter(Boolean).join(', ');
+    if (dessertLine) lines.push(dessertLine);
+  }
+
+  if (hasDinner) {
+    lines.push('');
+    lines.push('ארוחת ערב');
+    const eggLine = [di.egg, di.eggComponent].map(cleanItem).filter(Boolean);
+    if (eggLine.length) lines.push(eggLine.join(', '));
+    if (di.eggSubstitute) lines.push(cleanItem(di.eggSubstitute));
+    if (di.attractive) lines.push(cleanItem(di.attractive));
+    const attrClean = cleanItem(di.attractive);
+    const attrVClean = cleanItem(di.attractiveVegan);
+    if (attrVClean && attrVClean !== attrClean) {
+      lines.push(attrVClean);
+    }
+
+    if (!day.dinnerIsMeat) {
+      lines.push('');
+      lines.push(DINNER_DAIRY_FOOTER);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+const fileInput = document.getElementById('fileInput');
+const fileNameEl = document.getElementById('fileName');
+const statusEl = document.getElementById('status');
+const outputEl = document.getElementById('output');
+const dropZone = document.getElementById('dropZone');
+const globalActions = document.getElementById('globalActions');
+const resetBtn = document.getElementById('resetBtn');
+
+fileInput.addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) handleFile(f);
+});
+
+['dragenter','dragover'].forEach(evt => {
+  dropZone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+});
+['dragleave','drop'].forEach(evt => {
+  dropZone.addEventListener(evt, e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+  });
+});
+dropZone.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    fileInput.value = '';
+    handleFile(f);
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  outputEl.innerHTML = '';
+  fileInput.value = '';
+  fileNameEl.textContent = 'או גרור לכאן קובץ';
+  statusEl.textContent = '';
+  statusEl.className = 'status';
+  globalActions.style.display = 'none';
+});
+
+function handleFile(file) {
+  fileNameEl.textContent = file.name;
+  statusEl.textContent = 'קורא קובץ...';
+  statusEl.className = 'status';
+  outputEl.innerHTML = '';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const parsed = parseWorkbook(wb);
+      renderResults(parsed);
+      statusEl.textContent = '✓ הקובץ עובד בהצלחה';
+      statusEl.className = 'status success';
+      globalActions.style.display = 'flex';
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = 'שגיאה: ' + err.message;
+      statusEl.className = 'status error';
+    }
+  };
+  reader.onerror = () => {
+    statusEl.textContent = 'שגיאה בקריאת הקובץ';
+    statusEl.className = 'status error';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderResults(parsed) {
+  outputEl.innerHTML = '';
+  parsed.days.forEach(day => {
+    const card = document.createElement('div');
+    card.className = 'day-card';
+
+    const header = document.createElement('div');
+    header.className = 'day-header';
+    header.textContent = 'יום ' + day.dayName;
+    card.appendChild(header);
+
+    const blocks = document.createElement('div');
+    blocks.className = 'text-blocks';
+
+    blocks.appendChild(makeBlock('חדר אוכל (חד״א)', buildHadaText(day)));
+    blocks.appendChild(makeBlock('פיתייה', buildPitiyaText(day)));
+
+    card.appendChild(blocks);
+    outputEl.appendChild(card);
+  });
+}
+
+function makeBlock(title, text) {
+  const div = document.createElement('div');
+  div.className = 'text-block';
+
+  const titleRow = document.createElement('div');
+  titleRow.className = 'block-title';
+
+  const tSpan = document.createElement('span');
+  tSpan.textContent = title;
+  titleRow.appendChild(tSpan);
+
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.textContent = 'העתק';
+
+  const ta = document.createElement('textarea');
+  ta.value = text || '(אין נתונים ליום זה)';
+  if (!text) ta.disabled = true;
+
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(ta.value);
+    } catch (e) {
+      ta.select();
+      document.execCommand('copy');
+    }
+    btn.textContent = 'הועתק ✓';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = 'העתק';
+      btn.classList.remove('copied');
+    }, 1800);
+  });
+
+  titleRow.appendChild(btn);
+  div.appendChild(titleRow);
+  div.appendChild(ta);
+  return div;
+}
+</script>
+
+</body>
+</html>
